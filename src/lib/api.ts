@@ -18,7 +18,7 @@ export interface Respuesta {
 }
 
 /** Llama al proxy del panel. Si la sesión venció, vuelve a la pantalla de ingreso. */
-export async function api(metodo: 'GET' | 'POST', ruta: string, cuerpo?: object): Promise<Respuesta> {
+export async function api(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', ruta: string, cuerpo?: object): Promise<Respuesta> {
   let res: Response;
   try {
     res = await fetch('/api/p/' + ruta, {
