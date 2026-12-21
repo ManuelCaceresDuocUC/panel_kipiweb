@@ -5,16 +5,18 @@ import Servidor from './Servidor';
 import Empresas from './Empresas';
 import Respaldos from './Respaldos';
 import Errores from './Errores';
+import Catalogo from './Catalogo';
 import DetalleEmpresa from './DetalleEmpresa';
 import InstalarPwa from './InstalarPwa';
 import { api, type Dato } from '@/lib/api';
 import { useMonitor } from '@/lib/monitor';
 
-type Vista = 'resumen' | 'servidor' | 'empresas' | 'respaldos' | 'errores';
+type Vista = 'resumen' | 'servidor' | 'empresas' | 'catalogo' | 'respaldos' | 'errores';
 const NAV: [Vista, string, string][] = [
   ['resumen', 'Resumen', 'Resumen'],
   ['servidor', 'Servidor en vivo', 'Servidor'],
   ['empresas', 'Empresas', 'Empresas'],
+  ['catalogo', 'Catálogo', 'Catálogo'],
   ['respaldos', 'Respaldos', 'Respaldos'],
   ['errores', 'Errores', 'Errores'],
 ];
@@ -26,6 +28,7 @@ export default function Panel() {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [ultima, setUltima] = useState<Date | null>(null);
+  const [porRevisar, setPorRevisar] = useState(0);
   const [detalleId, setDetalleId] = useState<number | null>(null);
   const { salud, sondear } = useMonitor(true);
 
@@ -37,6 +40,7 @@ export default function Panel() {
       setResumen(r.data);
       setEmpresas(e.data);
       setUltima(new Date());
+      void api('GET', 'catalogo/propuestas').then((c) => setPorRevisar(Number(c.data?.porRevisar) || 0)).catch(() => {});
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error');
     }
@@ -80,6 +84,7 @@ export default function Panel() {
             <span className="txt-largo">{largo}</span>
             <span className="txt-corto">{corto}</span>
             {k === 'servidor' ? punto : null}
+            {k === 'catalogo' && porRevisar > 0 ? <span className="badge b-EN_MORA" aria-label={porRevisar + ' propuestas por revisar'}>{porRevisar}</span> : null}
           </button>
         ))}
         <button className="salir" onClick={salir}>Cerrar sesión</button>
@@ -92,6 +97,7 @@ export default function Panel() {
         {vista === 'resumen' && <Resumen resumen={resumen} empresas={empresas} cargando={cargando} alActualizar={cargar} alAbrirEmpresa={setDetalleId} />}
         {vista === 'servidor' && <Servidor salud={salud} alSondear={sondear} />}
         {vista === 'empresas' && <Empresas empresas={empresas} cargando={cargando} alActualizar={cargar} alAbrir={setDetalleId} />}
+        {vista === 'catalogo' && <Catalogo alCambiar={cargar} />}
         {vista === 'respaldos' && <Respaldos />}
         {vista === 'errores' && <Errores />}
         <div className="solo-movil pie-movil">

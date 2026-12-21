@@ -10,8 +10,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
-const GET_PERMITIDAS = [/^(resumen|salud|respaldos|errores|empresas)$/, /^empresas\/\d{1,12}$/];
-const POST_PERMITIDAS = [/^empresas\/\d{1,12}\/(suspender|reactivar|sincronizar)$/];
+const CODIGO = '\\d{8,14}';
+const GET_PERMITIDAS = [/^(resumen|salud|respaldos|errores|empresas)$/, /^empresas\/\d{1,12}$/, /^catalogo\/(propuestas|buscar)$/, new RegExp('^catalogo/propuestas/' + CODIGO + '$')];
+const POST_PERMITIDAS = [/^empresas\/\d{1,12}\/(suspender|reactivar|sincronizar)$/, new RegExp('^catalogo/propuestas/' + CODIGO + '/(aprobar|descartar)$')];
+const PUT_PERMITIDAS = [new RegExp('^catalogo/' + CODIGO + '$')];
+const DELETE_PERMITIDAS = [new RegExp('^catalogo/' + CODIGO + '$')];
+const PERMITIDAS: Record<string, RegExp[]> = { GET: GET_PERMITIDAS, POST: POST_PERMITIDAS, PUT: PUT_PERMITIDAS, DELETE: DELETE_PERMITIDAS };
 const QUERY_PERMITIDA = /^[A-Za-z0-9_\-=&.%]{0,200}$/;
 
 const error = (message: string, status: number, codigo?: string) =>
@@ -21,13 +25,12 @@ async function manejar(req: NextRequest, ctx: { params: Promise<{ ruta: string[]
   if (!(await sesionValida(req.cookies.get(COOKIE_SESION)?.value))) return error('Sesión vencida.', 401);
 
   const metodo = req.method;
-  if (metodo !== 'GET' && metodo !== 'POST') return error('Método no permitido.', 405);
-  if (metodo === 'POST' && !mismoOrigen(req)) return error('Solicitud no permitida.', 403);
+  if (!PERMITIDAS[metodo]) return error('Método no permitido.', 405);
+  if (metodo !== 'GET' && !mismoOrigen(req)) return error('Solicitud no permitida.', 403);
 
   const { ruta } = await ctx.params;
   const camino = ruta.join('/');
-  const permitidas = metodo === 'GET' ? GET_PERMITIDAS : POST_PERMITIDAS;
-  if (!permitidas.some((re) => re.test(camino))) return error('Ruta no permitida.', 404);
+  if (!PERMITIDAS[metodo].some((re) => re.test(camino))) return error('Ruta no permitida.', 404);
   const query = req.nextUrl.search.replace(/^\?/, '');
   if (!QUERY_PERMITIDA.test(query)) return error('Parámetros no permitidos.', 400);
 
@@ -35,7 +38,7 @@ async function manejar(req: NextRequest, ctx: { params: Promise<{ ruta: string[]
   if (!cfg.ok) return error(cfg.error, 503, 'SIN_CONFIG');
 
   let cuerpo: string | undefined;
-  if (metodo === 'POST') {
+  if (metodo === 'POST' || metodo === 'PUT') {
     const texto = await req.text();
     if (texto.length > 4000) return error('Solicitud demasiado grande.', 413);
     cuerpo = texto || undefined;
@@ -76,3 +79,5 @@ async function manejar(req: NextRequest, ctx: { params: Promise<{ ruta: string[]
 
 export const GET = manejar;
 export const POST = manejar;
+export const PUT = manejar;
+export const DELETE = manejar;
